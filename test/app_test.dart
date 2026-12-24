@@ -111,6 +111,24 @@ void main() {
     expect(find.bySemanticsLabel('Rosa, country'), findsNothing);
     expect(has('6 places left'), findsOneWidget);
   });
+  testWidgets('a quick double tap on Take it out does not remove the loaf', (t) async {
+    await start(t, baker: true);
+    await t.ensureVisible(find.bySemanticsLabel('Rosa, country'));
+    await t.tap(find.bySemanticsLabel('Rosa, country'));
+    await settle(t);
+    await t.ensureVisible(find.text('Take it out'));
+    await t.pump();
+    final pos = t.getCenter(find.text('Take it out'));
+    await t.tapAt(pos);
+    await settle(t);
+    await t.tapAt(pos);
+    await settle(t);
+    expect(find.text('Take it out'), findsOneWidget);
+    await tap(t, 'Take it out');
+    await tap(t, 'Yes, take it out');
+    expect(find.bySemanticsLabel('Rosa, country'), findsNothing);
+    expect(has('6 places left'), findsOneWidget);
+  });
   testWidgets('fast taps do things once', (t) async {
     late Slow b;
     await start(t, backend: (p) => b = Slow(p, now: () => monday));

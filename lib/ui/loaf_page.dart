@@ -94,8 +94,8 @@ class _LoafPageState extends State<LoafPage> {
                 if (can && live != null) Center(child: Quiet('Take it out', onTap: busy ? null : () => _do((s) => s.takeOut(widget.day, _id)))),
                 if (baker && stage == Stage.open && live != null && !_sure) Big('Take it out', onTap: busy ? null : () => setState(() => _sure = true)),
                 if (baker && stage == Stage.open && live != null && _sure) ...[
-                  Big('Yes, take it out', onTap: busy ? null : () => _do((s) => s.remove(widget.day, _id))),
-                  Center(child: Quiet('Keep it in', onTap: busy ? null : () => setState(() => _sure = false))),
+                  Big('Keep it in', onTap: busy ? null : () => setState(() => _sure = false)),
+                  Center(child: Quiet('Yes, take it out', onTap: busy ? null : () => _do((s) => s.remove(widget.day, _id)))),
                 ],
                 if (baker && stage == Stage.out && !done) Big('Hand it over', color: gold, onTap: busy ? null : () => _do((s) => s.hand(widget.day, _id))),
               ]))),
