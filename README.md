@@ -18,7 +18,7 @@ When villages shared one oven, every family cut its own mark into the dough, so 
 | **The problem** | Changes keep coming after the baker has started |
 | **Runs on** | Android. The same code targets iPhone, not built yet |
 | **Built with** | Flutter, Dart, a fragment shader, Supabase (PostgreSQL) |
-| **Tested** | 49 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml) |
+| **Tested** | 50 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml) |
 | **About** | A personal project, with no client behind it |
 
 ## What's in it
