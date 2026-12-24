@@ -10,6 +10,17 @@
 
 When villages shared one oven, every family cut its own mark into the dough, so they'd know their loaf when it came out. Firstrise brings that back, and it answers the baker's evening question at the same time: how many tomorrow?
 
+## At a glance
+
+| | |
+| --- | --- |
+| **For** | A bakery, or any small kitchen that takes orders for tomorrow |
+| **The problem** | Changes keep coming after the baker has started |
+| **Runs on** | Android. The same code targets iPhone, not built yet |
+| **Built with** | Flutter, Dart, a fragment shader, Supabase (PostgreSQL) |
+| **Tested** | 36 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml) |
+| **About** | A personal project, with no client behind it |
+
 ## What's in it
 
 - **Your mark.** Take a place in tomorrow's oven and cut your mark into the raw loaf with a finger. If you'd rather not draw, it cuts one for you.
@@ -27,7 +38,7 @@ flutter pub get
 flutter run
 ```
 
-It starts on an invented bakery and keeps everything on the phone. "Be the baker" at the bottom shows the other side.
+It starts on an invented bakery, on the phone alone, and the demo starts fresh each day. "Be the baker" at the bottom shows the other side.
 
 ## Database
 
@@ -43,8 +54,8 @@ These rules are held by the database itself, not only by the app:
 
 - an oven never holds more loaves than it has places: a place is a row, and a loaf has to sit on one
 - once the door is shut, nothing inside changes, not even with a direct update as the database's owner
-- the door shuts by itself at the hour, and it never opens again for that day
-- one loaf each per oven, and only you can change yours
+- the door shuts by itself at the hour, and no phone can open it again for that day
+- one loaf for each phone per oven, and only you can change yours
 - only the baker is told whose loaf is whose
 
 ## Tests
