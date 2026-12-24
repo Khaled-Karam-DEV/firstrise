@@ -23,7 +23,7 @@ class _LoafPageState extends State<LoafPage> {
   late Mark _mark = [for (final s in widget.loaf?.mark ?? const <List<Offset>>[]) [...s]];
   int _cuts = 0;
   Why? _why;
-  bool _changed = false;
+  bool _changed = false, _sure = false;
 
   Loaf? get _live => widget.store.bakery?.on(widget.day)?.loaves.where((l) => l.id == _id).firstOrNull;
   void _cut(VoidCallback f) => setState(() {
@@ -92,7 +92,11 @@ class _LoafPageState extends State<LoafPage> {
                 const SizedBox(height: 18),
                 if (can) Big(live == null ? (cut ? 'Put it in the oven' : 'Cut your mark first') : (_changed ? 'Save the change' : 'It’s in the oven'), onTap: busy || !cut || (live != null && !_changed) ? null : () => _do((s) => s.put(widget.day, _id, _kind, [for (final s in _mark) if (s.length > 1) s]))),
                 if (can && live != null) Center(child: Quiet('Take it out', onTap: busy ? null : () => _do((s) => s.takeOut(widget.day, _id)))),
-                if (baker && stage == Stage.open && live != null) Big('Take it out', onTap: busy ? null : () => _do((s) => s.remove(widget.day, _id))),
+                if (baker && stage == Stage.open && live != null && !_sure) Big('Take it out', onTap: busy ? null : () => setState(() => _sure = true)),
+                if (baker && stage == Stage.open && live != null && _sure) ...[
+                  Big('Yes, take it out', onTap: busy ? null : () => _do((s) => s.remove(widget.day, _id))),
+                  Center(child: Quiet('Keep it in', onTap: busy ? null : () => setState(() => _sure = false))),
+                ],
                 if (baker && stage == Stage.out && !done) Big('Hand it over', color: gold, onTap: busy ? null : () => _do((s) => s.hand(widget.day, _id))),
               ]))),
             ),

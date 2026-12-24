@@ -103,6 +103,11 @@ void main() {
     await settle(t);
     expect(has('Rosa can put another in'), findsOneWidget);
     await tap(t, 'Take it out');
+    expect(find.text('Yes, take it out'), findsOneWidget);
+    await tap(t, 'Keep it in');
+    expect(find.text('Take it out'), findsOneWidget);
+    await tap(t, 'Take it out');
+    await tap(t, 'Yes, take it out');
     expect(find.bySemanticsLabel('Rosa, country'), findsNothing);
     expect(has('6 places left'), findsOneWidget);
   });
