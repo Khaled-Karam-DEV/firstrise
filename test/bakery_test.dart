@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:firstrise/data/bakery.dart';
 import 'package:firstrise/ui/loaf.dart';
 import 'package:firstrise/data/demo.dart';
@@ -61,6 +62,21 @@ void main() {
     await d.beBaker(true);
     expect((await d.load())!.ovens[1].loaves.every((l) => l.name != null && !l.mine), isTrue);
     expect((await DemoBackend(p, now: () => now.add(const Duration(days: 1))).load())!.ovens[1].mine, isNull, reason: 'a new day is a new demo');
+  });
+  test('past the hour the demo’s baker can still shut and bake, as in the database', () async {
+    SharedPreferences.setMockInitialValues({});
+    final d = DemoBackend(await SharedPreferences.getInstance(), now: () => late.add(const Duration(minutes: 30)));
+    const day = '2027-06-15';
+    await d.move(day, Stage.shut);
+    await d.move(day, Stage.shut);
+    await d.move(day, Stage.out);
+    await expectLater(d.move(day, Stage.shut), no(Why.shut));
+    expect((await d.load())!.on(day)!.stage, Stage.out);
+  });
+  test('Android keeps the sign-in out of backups', () {
+    final m = File('android/app/src/main/AndroidManifest.xml').readAsStringSync(), r = File('android/app/src/main/res/xml/no_backup.xml').readAsStringSync();
+    expect(m, allOf(contains('android:allowBackup="false"'), contains('android:dataExtractionRules="@xml/no_backup"')));
+    expect('domain="sharedpref"'.allMatches(r).length, 2);
   });
   test('one dead straight cut still has a box, so a phone draws it', () {
     for (final end in const [Offset(0, .5), Offset(.5, 0)]) {

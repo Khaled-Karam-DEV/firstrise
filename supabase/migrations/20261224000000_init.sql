@@ -15,7 +15,8 @@ create table members (
   name text not null check (length(btrim(name)) between 1 and 30),
   baker boolean not null default false
 );
-create table baker_links (hash text primary key, bakery_id uuid not null references bakeries on delete cascade); -- only fingerprints, and each works once
+create table baker_links (hash text primary key, bakery_id uuid not null references bakeries on delete cascade, expires_at timestamptz not null default now() + interval '7 days'); -- only fingerprints, and each works once
+create table tries (user_id uuid primary key references auth.users on delete cascade, n integer not null default 1, since timestamptz not null default now());
 create table ovens (
   id uuid primary key default gen_random_uuid(),
   bakery_id uuid not null references bakeries on delete cascade,
@@ -36,7 +37,7 @@ $$;
 create table loaves (
   id uuid primary key,
   oven_id uuid not null, place integer not null,
-  owner uuid not null references members on delete restrict,
+  owner uuid references members on delete set null, -- nobody, once a customer has been forgotten
   kind text not null check (kind in ('country', 'rye', 'seeded')),
   mark jsonb not null check (good_mark(mark)),
   collected_at timestamptz,
@@ -51,11 +52,21 @@ begin
   -- Whoever shuts the door waits for this, and this waits for them.
   select * into o from public.ovens where id = coalesce(new.oven_id, old.oven_id) for update;
   if tg_op = 'UPDATE' and new.oven_id <> old.oven_id then raise exception 'shut'; end if;
-  if not public.is_open(o) and not (tg_op = 'UPDATE' and o.stage = 'out' and (new.place, new.owner, new.kind, new.mark) = (old.place, old.owner, old.kind, old.mark)) then raise exception 'shut'; end if;
+  -- Someone who's forgotten leaves their loaf behind, exactly as it was, without a name.
+  if tg_op = 'UPDATE' and old.owner is not null and new.owner is null and (new.id, new.place, new.kind, new.mark, new.collected_at) is not distinct from (old.id, old.place, old.kind, old.mark, old.collected_at)
+    and not exists (select from public.members where user_id = old.owner) then
+    update public.ovens set version = version + 1 where id = o.id;
+    return new;
+  end if;
+  if not public.is_open(o) and not (tg_op = 'UPDATE' and o.stage = 'out' and (new.place, new.owner, new.kind, new.mark) is not distinct from (old.place, old.owner, old.kind, old.mark)) then raise exception 'shut'; end if;
   update public.ovens set version = version + 1 where id = o.id;
   return coalesce(new, old);
 end $$;
 create trigger door before insert or update or delete on loaves for each row execute function door();
+-- Deleting a customer is all it takes to forget them: their loaf comes out of any oven that's still open.
+create function leave() returns trigger language plpgsql security definer set search_path = '' as $$
+begin delete from public.loaves l using public.ovens o where o.id = l.oven_id and l.owner = old.user_id and public.is_open(o); return old; end $$;
+create trigger leave before delete on members for each row execute function leave();
 -- And a shut door stays shut.
 create function one_way() returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -64,7 +75,7 @@ begin
 end $$;
 create trigger one_way before update on ovens for each row execute function one_way();
 
-alter table bakeries enable row level security; alter table members enable row level security; alter table baker_links enable row level security;
+alter table bakeries enable row level security; alter table members enable row level security; alter table baker_links enable row level security; alter table tries enable row level security;
 alter table ovens enable row level security; alter table places enable row level security; alter table loaves enable row level security;
 revoke all on all tables in schema public from anon, authenticated;
 grant select on ovens to authenticated;
@@ -89,11 +100,11 @@ begin
   if m.user_id is null then return null; end if;
   select * into b from public.bakeries where id = m.bakery_id;
   perform public.ready_ovens(b);
-  return jsonb_build_object('name', b.name, 'ready', b.ready, 'baker', m.baker, 'me', m.name, 'ovens', (
+  return jsonb_build_object('now', clock_timestamp(), 'name', b.name, 'ready', b.ready, 'baker', m.baker, 'me', m.name, 'ovens', (
     select jsonb_agg(jsonb_build_object('day', o.day, 'shuts', o.shuts, 'stage', case when o.stage = 'open' and not public.is_open(o) then 'shut' else o.stage end,
       'places', (select count(*) from public.places p where p.oven_id = o.id),
-      'loaves', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'place', l.place, 'kind', l.kind, 'mark', l.mark, 'collected', l.collected_at is not null, 'mine', l.owner = m.user_id,
-        'name', case when m.baker then w.name end) order by l.place) from public.loaves l join public.members w on w.user_id = l.owner where l.oven_id = o.id), '[]')) order by o.day)
+      'loaves', coalesce((select jsonb_agg(jsonb_build_object('id', l.id, 'place', l.place, 'kind', l.kind, 'mark', l.mark, 'collected', l.collected_at is not null, 'mine', l.owner is not distinct from m.user_id,
+        'name', case when m.baker then coalesce(w.name, 'No name') end) order by l.place) from public.loaves l left join public.members w on w.user_id = l.owner where l.oven_id = o.id), '[]')) order by o.day)
     from public.ovens o where o.bakery_id = b.id and o.day between (now() at time zone b.zone)::date and (now() at time zone b.zone)::date + 2));
 end $$;
 
@@ -105,7 +116,7 @@ begin
   if not public.is_open(o) then raise exception 'shut'; end if;
   select * into had from public.loaves where id = loaf;
   if had.id is not null then
-    if had.owner <> m.user_id or had.oven_id <> o.id then raise exception 'notYours'; end if;
+    if had.owner is distinct from m.user_id or had.oven_id <> o.id then raise exception 'notYours'; end if;
     update public.loaves l set kind = put_loaf.kind, mark = put_loaf.mark where l.id = loaf;
     return;
   end if;
@@ -117,6 +128,12 @@ exception when check_violation or not_null_violation then raise exception 'unkno
 create function take_out(loaf uuid) returns void language plpgsql security definer set search_path = '' as $$
 declare m public.members := public.must_be(false);
 begin delete from public.loaves where id = loaf and owner = m.user_id; end $$; -- the trigger says no once it's shut
+create function remove_loaf(loaf uuid) returns void language plpgsql security definer set search_path = '' as $$
+declare m public.members := public.must_be(true);
+begin
+  delete from public.loaves l using public.ovens o where l.id = loaf and o.id = l.oven_id and o.bakery_id = m.bakery_id;
+  if not found then raise exception 'gone'; end if;
+end $$; -- the same trigger, so only while it's open
 create function move_oven(on_day date, to_stage text) returns void language plpgsql security definer set search_path = '' as $$
 declare m public.members := public.must_be(true); o public.ovens; was text;
 begin
@@ -145,17 +162,27 @@ begin
   update public.ovens set version = version + 1 where id = o.id;
 exception when foreign_key_violation or restrict_violation then raise exception 'full'; end $$;
 
-create function fingerprint(code text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(lower(btrim(code)), 'UTF8')), 'hex') $$;
-create function join_bakery(called text, code text) returns void language plpgsql security definer set search_path = '' as $$
-declare b uuid; l public.baker_links;
+create function fingerprint(code text) returns text language sql immutable set search_path = '' as $$ select encode(sha256(convert_to(regexp_replace(lower(code), '[^a-z0-9]', '', 'g'), 'UTF8')), 'hex') $$;
+create function new_code() returns text language sql volatile set search_path = '' as $$ select regexp_replace(right(replace(gen_random_uuid()::text, '-', ''), 16), '(....)(?=.)', '\1-', 'g') $$;
+-- Says why a code didn't work, or nothing when it did. It doesn't raise, because that would also undo the counting.
+-- Five wrong codes, then a quarter of an hour's wait. A new sign-in starts a new count, so the codes themselves are long.
+create function join_bakery(called text, code text) returns text language plpgsql security definer set search_path = '' as $$
+declare b uuid; l public.baker_links; tried integer;
 begin
   if auth.uid() is null or exists (select from public.members where user_id = auth.uid()) then raise exception 'notYours'; end if;
-  delete from public.baker_links where hash = public.fingerprint(join_bakery.code) returning * into l;
+  insert into public.tries as t (user_id) values (auth.uid()) on conflict (user_id) do update set
+    n = case when t.since < now() - interval '15 minutes' then 1 else t.n + 1 end,
+    since = case when t.since < now() - interval '15 minutes' then now() else t.since end
+    returning n into tried;
+  if tried > 5 then return 'wait'; end if;
+  delete from public.baker_links where hash = public.fingerprint(join_bakery.code) and expires_at > now() returning * into l;
   select id into b from public.bakeries where code_hash = public.fingerprint(join_bakery.code);
-  if coalesce(l.bakery_id, b) is null then raise exception 'gone'; end if;
+  if coalesce(l.bakery_id, b) is null then return 'gone'; end if;
   insert into public.members values (auth.uid(), coalesce(l.bakery_id, b), btrim(called), l.hash is not null);
+  delete from public.tries where user_id = auth.uid();
+  return null;
 exception when check_violation or not_null_violation then raise exception 'unknown'; end $$;
 
 revoke all on all functions in schema public from public, anon, authenticated;
-grant execute on function me, my_bakery, put_loaf, take_out, move_oven, hand_over, set_places, join_bakery to authenticated;
+grant execute on function me, my_bakery, put_loaf, take_out, remove_loaf, move_oven, hand_over, set_places, join_bakery to authenticated;
 alter publication supabase_realtime add table ovens;

@@ -19,14 +19,13 @@ Future<void> main() async {
 }
 
 class Firstrise extends StatelessWidget {
-  const Firstrise({super.key, required this.store, this.now = DateTime.now});
+  const Firstrise({super.key, required this.store});
   final Store store;
-  final DateTime Function() now;
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'Firstrise',
     debugShowCheckedModeBanner: false,
     theme: ThemeData(useMaterial3: true, fontFamily: 'Aleo', scaffoldBackgroundColor: wall, colorScheme: ColorScheme.fromSeed(seedColor: wall, brightness: Brightness.dark, primary: cream, surface: wall, onSurface: cream), splashColor: cream.withValues(alpha: .08), highlightColor: cream.withValues(alpha: .06)),
-    home: Home(store: store, now: now),
+    home: Home(store: store),
   );
 }

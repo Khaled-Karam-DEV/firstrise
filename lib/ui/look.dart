@@ -21,6 +21,7 @@ String said(Why w) => switch (w) {
   Why.twice => 'You already have a loaf in this oven.',
   Why.gone => 'That isn’t there any more.',
   Why.notYours => 'That isn’t yours to change.',
+  Why.wait => 'Too many wrong codes. Try again in 15 minutes.',
   Why.offline => 'No connection. Nothing was changed. Try again in a moment.',
   Why.unknown => 'That didn’t work. Nothing was changed.',
 };

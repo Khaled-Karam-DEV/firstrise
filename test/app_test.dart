@@ -74,6 +74,38 @@ void main() {
     expect(find.text('1 of 7 collected'), findsOneWidget);
     expect(find.bySemanticsLabel('Rosa, country'), findsNothing);
   });
+  testWidgets('half an hour after the door shut, the demo’s baker bakes', (t) async {
+    await start(t, baker: true, now: DateTime(2027, 6, 14, 21, 30));
+    await tap(t, 'Tomorrow');
+    await tap(t, 'They’re baked', 3500);
+    expect(has('Baked. Ready from 7:30'), findsOneWidget);
+  });
+  Bakery at(Bakery x, DateTime now) => Bakery(name: x.name, ready: x.ready, baker: x.baker, me: x.me, ovens: x.ovens, now: now);
+  testWidgets('a phone that’s hours ahead can’t bake an open oven', (t) async {
+    late Slow b;
+    await start(t, baker: true, now: DateTime(2027, 6, 14, 21, 30), backend: (p) => b = Slow(p, now: () => monday, demo: false)..change = (x) => at(x, monday));
+    await tap(t, 'Tomorrow');
+    expect((find.text('Shut the door').evaluate().length, find.text('They’re baked').evaluate().length, b.moves), (1, 0, 0));
+  });
+  testWidgets('a phone that’s hours behind knows the door has shut', (t) async {
+    final nine = DateTime(2027, 6, 14, 21, 5);
+    late Slow b;
+    await start(t, baker: true, backend: (p) => b = Slow(p, now: () => nine, demo: false)..change = (x) => at(x, nine));
+    await tap(t, 'Tomorrow');
+    expect(find.text('Shut the door'), findsNothing);
+    await tap(t, 'They’re baked', 3500);
+    expect((b.moves, has('Baked. Ready').evaluate().length), (1, 1));
+  });
+  testWidgets('the baker takes a loaf out while the door is open', (t) async {
+    await start(t, baker: true);
+    await t.ensureVisible(find.bySemanticsLabel('Rosa, country'));
+    await t.tap(find.bySemanticsLabel('Rosa, country'));
+    await settle(t);
+    expect(has('Rosa can put another in'), findsOneWidget);
+    await tap(t, 'Take it out');
+    expect(find.bySemanticsLabel('Rosa, country'), findsNothing);
+    expect(has('6 places left'), findsOneWidget);
+  });
   testWidgets('fast taps do things once', (t) async {
     late Slow b;
     await start(t, backend: (p) => b = Slow(p, now: () => monday));

@@ -12,6 +12,7 @@ abstract class Backend {
   Future<Bakery?> load();
   Future<void> put(String day, String id, Kind kind, Mark mark);
   Future<void> takeOut(String day, String id);
+  Future<void> remove(String day, String id); // the baker's, while the door is open
   Future<void> move(String day, Stage stage);
   Future<void> hand(String day, String id);
   Future<void> places(String day, int n);
@@ -19,9 +20,10 @@ abstract class Backend {
 }
 
 class Store extends ChangeNotifier {
-  Store(this.backend, this._p) {
+  Store(this.backend, this._p, {DateTime Function() now = DateTime.now}) : _phone = now {
     _sub = backend.changes.listen((_) => refresh());
     final c = _p.getString('copy');
+    if (!backend.demo) _ahead = Duration(milliseconds: _p.getInt('ahead') ?? 0);
     try {
       if (c != null && !backend.demo) bakery = Bakery.from(jsonDecode(c));
     } catch (_) {} // written by an older version
@@ -32,6 +34,10 @@ class Store extends ChangeNotifier {
   late final StreamSubscription<void> _sub;
   Timer? _again;
   Bakery? bakery;
+  final DateTime Function() _phone;
+  Duration _ahead = Duration.zero;
+  /// The bakery's time, which is what the door goes by, however wrong this phone's clock is.
+  DateTime now() => _phone().add(_ahead);
   bool offline = false, loaded = false, busy = false, _closed = false;
 
   int _asked = 0;
@@ -42,6 +48,10 @@ class Store extends ChangeNotifier {
       if (n != _asked || _closed) return; // a later answer is on its way
       bakery = b;
       offline = false;
+      if (b?.now case final at?) {
+        _ahead = at.difference(_phone());
+        _p.setInt('ahead', _ahead.inMilliseconds);
+      }
       if (!backend.demo && b != null) _p.setString('copy', jsonEncode(b.toJson()));
     } catch (_) {
       if (n != _asked || _closed) return;

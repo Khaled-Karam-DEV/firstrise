@@ -18,7 +18,7 @@ When villages shared one oven, every family cut its own mark into the dough, so 
 | **The problem** | Changes keep coming after the baker has started |
 | **Runs on** | Android. The same code targets iPhone, not built yet |
 | **Built with** | Flutter, Dart, a fragment shader, Supabase (PostgreSQL) |
-| **Tested** | 36 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml) |
+| **Tested** | 49 automated checks, run on every push. [![CI](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Khaled-Karam-DEV/firstrise/actions/workflows/ci.yml) |
 | **About** | A personal project, with no client behind it |
 
 ## What's in it
@@ -48,14 +48,18 @@ Apply `supabase/migrations` and `supabase/seed.sql` to a Supabase project, turn 
 flutter run --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=...
 ```
 
-Customers join with the word on the card by the till. In the seed it's `marrow`. The first phone to use `marrow-baker-first` becomes the baker, and that code never works again. Change both before using it anywhere public.
+Customers join with the code on the card by the till. The first phone to use the other code becomes the baker, and that code never works again. The seed makes both new each time and shows them in its last line. Keep them: the database only stores fingerprints, and the baker's code runs out after a week.
+
+To forget a customer, delete their user in Supabase. Their name goes, their loaf comes out of any open oven, and a loaf that's already shut in stays without a name.
 
 These rules are held by the database itself, not only by the app:
 
 - an oven never holds more loaves than it has places: a place is a row, and a loaf has to sit on one
 - once the door is shut, nothing inside changes, not even with a direct update as the database's owner
 - the door shuts by itself at the hour, and no phone can open it again for that day
-- one loaf for each phone per oven, and only you can change yours
+- one loaf for each phone per oven, and only you can change yours. The baker can take one out while the door is open
+- after five wrong codes, a phone waits a quarter of an hour
+- the door goes by the bakery's clock, not the phone's
 - only the baker is told whose loaf is whose
 
 ## Tests

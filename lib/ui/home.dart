@@ -8,9 +8,8 @@ import 'look.dart';
 import 'oven.dart';
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.store, this.now = DateTime.now});
+  const Home({super.key, required this.store});
   final Store store;
-  final DateTime Function() now;
   @override
   State<Home> createState() => _HomeState();
 }
@@ -45,7 +44,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   void _open(String day, [Loaf? l]) {
     setState(() => _why = null);
     final still = MediaQuery.disableAnimationsOf(context), d = still ? Duration.zero : const Duration(milliseconds: 520);
-    Navigator.of(context).push(PageRouteBuilder<void>(transitionDuration: d, reverseTransitionDuration: d, pageBuilder: (_, _, _) => LoafPage(store: widget.store, day: day, loaf: l, now: widget.now), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child)));
+    Navigator.of(context).push(PageRouteBuilder<void>(transitionDuration: d, reverseTransitionDuration: d, pageBuilder: (_, _, _) => LoafPage(store: widget.store, day: day, loaf: l), transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: CurvedAnimation(parent: a, curve: Curves.easeOut), child: child)));
   }
 
   @override
@@ -53,7 +52,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     body: ListenableBuilder(listenable: widget.store, builder: (context, _) {
       final s = widget.store, b = s.bakery;
       if (b == null) return !s.loaded ? const Center(child: CircularProgressIndicator(color: soft, semanticsLabel: 'Opening the bakery')) : _Join(store: s);
-      final now = widget.now(), days = b.ovens;
+      final now = s.now(), days = b.ovens;
       final o = b.on(_day ?? '') ?? days.where((o) => o.at(now) == Stage.open).firstOrNull ?? days.first;
       _day = o.day; // stay on it when its door shuts
       final stage = o.at(now), mine = o.mine;
@@ -65,7 +64,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       final main = <Widget>[
         if (_why != null) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 10), child: Semantics(liveRegion: true, child: Text(said(_why!), style: type(18, weight: 650, color: const Color(0xffffd29a))))),
         if (b.baker && stage == Stage.open) Big('Shut the door', onTap: s.busy ? null : () => _do((s) => s.move(o.day, Stage.shut)))
-        else if (b.baker && stage == Stage.shut) Big('They’re baked', color: gold, onTap: s.busy ? null : () => _do((s) async { if (o.stage == Stage.open) await s.move(o.day, Stage.shut); await s.move(o.day, Stage.out); }))
+        else if (b.baker && stage == Stage.shut) Big('They’re baked', color: gold, onTap: s.busy ? null : () => _do((s) => s.move(o.day, Stage.out)))
         else if (!b.baker && mine != null) Big(stage == Stage.open ? 'See your loaf' : stage == Stage.shut ? 'Look at your loaf' : mine.collected ? 'You’ve got it' : 'Show your loaf', color: stage == Stage.out && !mine.collected ? gold : cream, onTap: () => _open(o.day, mine))
         else if (!b.baker && stage == Stage.open) Big(o.left == 0 ? 'The oven is full' : 'Take a place', onTap: o.left == 0 ? null : () => _open(o.day)),
       ];
@@ -151,16 +150,16 @@ class _JoinState extends State<_Join> {
   Future<void> _go() async {
     if (_name.text.trim().isEmpty || _code.text.trim().isEmpty) return setState(() => _bad = 'It needs both.');
     final why = await widget.store.run((b) => b.join(_name.text.trim(), _code.text.trim()));
-    if (mounted) setState(() => _bad = why == null ? null : why == Why.gone ? 'That isn’t the word.' : said(why));
+    if (mounted) setState(() => _bad = why == null ? null : why == Why.gone ? 'That isn’t the code.' : said(why));
   }
   Widget _field(TextEditingController c, String label, [int? max]) => Padding(padding: const EdgeInsets.only(top: 16), child: TextField(controller: c, maxLength: max, cursorColor: cream, style: type(20), onSubmitted: (_) => _go(), decoration: InputDecoration(labelText: label, counterText: '', labelStyle: type(18, color: soft), enabledBorder: OutlineInputBorder(borderSide: const BorderSide(color: line, width: 1.5), borderRadius: BorderRadius.circular(10)), focusedBorder: OutlineInputBorder(borderSide: const BorderSide(color: cream, width: 2), borderRadius: BorderRadius.circular(10)))));
   @override
   Widget build(BuildContext context) => SafeArea(child: Center(child: SingleChildScrollView(padding: const EdgeInsets.all(28), child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 420), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(widget.store.offline ? 'No connection' : 'Firstrise', textScaler: calm(context), style: type(38, weight: 800, height: 1.12)),
     const SizedBox(height: 8),
-    Text(widget.store.offline ? 'We’ll keep trying.' : 'Your name, and the word on the card by the till.', style: type(19, color: soft)),
+    Text(widget.store.offline ? 'We’ll keep trying.' : 'Your name, and the code on the card by the till.', style: type(19, color: soft)),
     if (!widget.store.offline) ...[
-      _field(_name, 'First name', 30), _field(_code, 'The word'),
+      _field(_name, 'First name', 30), _field(_code, 'The code'),
       if (_bad != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_bad!, style: type(18, weight: 650, color: const Color(0xffffd29a)))),
       const SizedBox(height: 20),
       Big('Come in', onTap: widget.store.busy ? null : _go),

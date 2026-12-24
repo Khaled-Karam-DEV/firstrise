@@ -11,7 +11,7 @@ enum Kind {
   String get price => '£${(pence / 100).toStringAsFixed(2)}';
 }
 enum Stage { open, shut, out }
-enum Why { full, shut, twice, gone, notYours, offline, unknown }
+enum Why { full, shut, twice, gone, notYours, wait, offline, unknown }
 
 class Refused implements Exception {
   const Refused(this.why);
@@ -73,13 +73,14 @@ class Oven {
 }
 
 class Bakery {
-  const Bakery({required this.name, required this.ready, required this.baker, required this.ovens, this.me});
+  const Bakery({required this.name, required this.ready, required this.baker, required this.ovens, this.me, this.now});
   final String name, ready;
   final bool baker;
   final String? me;
   final List<Oven> ovens;
+  final DateTime? now; // the bakery's own clock, when this was sent
   Oven? on(String day) => ovens.where((o) => o.day == day).firstOrNull;
-  static Bakery from(Map j) => Bakery(name: j['name'], ready: j['ready'], baker: j['baker'], me: j['me'], ovens: [for (final o in j['ovens']) Oven.from(o)]);
+  static Bakery from(Map j) => Bakery(name: j['name'], ready: j['ready'], baker: j['baker'], me: j['me'], now: DateTime.tryParse(j['now'] ?? '')?.toLocal(), ovens: [for (final o in j['ovens']) Oven.from(o)]);
   Map<String, Object?> toJson() => {'name': name, 'ready': ready, 'baker': baker, 'me': me, 'ovens': [for (final o in ovens) o.toJson()]};
 }
 

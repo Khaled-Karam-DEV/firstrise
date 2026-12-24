@@ -54,7 +54,12 @@ class DemoBackend implements Backend {
   @override
   Future<void> takeOut(String day, String id) => _oven(day, (o) => o.takeOut(id, _now()));
   @override
-  Future<void> move(String day, Stage stage) => _oven(day, (o) => stage.index != o.at(_now()).index + 1 ? throw const Refused(Why.shut) : o.copy(stage: stage));
+  Future<void> move(String day, Stage stage) => _oven(day, (o) {
+    final was = o.at(_now()); // past the hour it's shut already, and the baker may still say so
+    return stage.index == was.index + 1 || (stage == Stage.shut && was == Stage.shut) ? o.copy(stage: stage) : throw const Refused(Why.shut);
+  });
+  @override
+  Future<void> remove(String day, String id) => _oven(day, (o) => o.loaves.every((l) => l.id != id) ? throw const Refused(Why.gone) : o.takeOut(id, _now()));
   @override
   Future<void> hand(String day, String id) => _oven(day, (o) => o.hand(id));
   @override

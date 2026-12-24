@@ -50,6 +50,8 @@ class SupabaseBackend implements Backend {
   @override
   Future<void> takeOut(String day, String id) => _ask('take_out', {'loaf': id});
   @override
+  Future<void> remove(String day, String id) => _ask('remove_loaf', {'loaf': id});
+  @override
   Future<void> move(String day, Stage stage) => _ask('move_oven', {'on_day': day, 'to_stage': stage.name});
   @override
   Future<void> hand(String day, String id) => _ask('hand_over', {'loaf': id});
@@ -62,6 +64,7 @@ class SupabaseBackend implements Backend {
     } catch (_) {
       throw const Refused(Why.offline);
     }
-    await _ask('join_bakery', {'called': name, 'code': code});
+    final no = await _ask('join_bakery', {'called': name, 'code': code});
+    if (no != null) throw Refused(Why.values.asNameMap()[no] ?? Why.unknown);
   }
 }

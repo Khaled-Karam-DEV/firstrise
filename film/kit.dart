@@ -31,10 +31,10 @@ Future<Store> start(WidgetTester t, {Size size = const Size(393, 852), double te
   SharedPreferences.setMockInitialValues({});
   final p = await SharedPreferences.getInstance(), at = now ?? monday, b = backend?.call(p) ?? DemoBackend(p, now: () => at);
   if (baker && b is DemoBackend) await b.beBaker(true);
-  final store = Store(b, p);
+  final store = Store(b, p, now: () => at);
   addTearDown(store.dispose);
   await t.pumpWidget(const SizedBox()); // forget the last one
-  await t.pumpWidget(RepaintBoundary(key: whole, child: Firstrise(store: store, now: () => at)));
+  await t.pumpWidget(RepaintBoundary(key: whole, child: Firstrise(store: store)));
   await t.pump();
   await t.pump(const Duration(milliseconds: 50));
   return store;

@@ -1,5 +1,5 @@
 // The app's own store and client against a real Supabase, with five phones.
-//   flutter test supabase/tests/live.dart --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=...
+//   flutter test supabase/tests/live.dart --dart-define SUPABASE_URL=... --dart-define SUPABASE_PUBLISHABLE_KEY=... --dart-define CUSTOMER=... --dart-define BAKER=...
 import 'dart:io';
 import 'package:firstrise/data/bakery.dart';
 import 'package:firstrise/data/store.dart';
@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-const url = String.fromEnvironment('SUPABASE_URL'), key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+const url = String.fromEnvironment('SUPABASE_URL'), key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY'), customer = String.fromEnvironment('CUSTOMER'), first = String.fromEnvironment('BAKER');
 SupabaseBackend phone() => SupabaseBackend(SupabaseClient(url, key, authOptions: const AuthClientOptions(authFlowType: AuthFlowType.implicit)));
 Matcher refused(Why w) => throwsA(isA<Refused>().having((e) => e.why, 'why', w));
 
@@ -19,11 +19,11 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final baker = phone(), guests = List.generate(4, (_) => phone()), x = readyMarks['An ear of wheat']!, ids = List.generate(4, (_) => newId());
     expect(await baker.load(), null);
-    await expectLater(baker.join('Jo', 'not the word'), refused(Why.gone));
-    await baker.join('Jo', 'marrow-baker-first');
-    await expectLater(guests[0].join('Zed', 'marrow-baker-first'), refused(Why.gone));
+    await expectLater(baker.join('Jo', 'not the code'), refused(Why.gone));
+    await baker.join('Jo', first);
+    await expectLater(guests[0].join('Zed', first), refused(Why.gone));
     for (final (i, g) in guests.indexed) {
-      await g.join('Guest $i', 'marrow');
+      await g.join('Guest $i', customer);
     }
     final day = (await baker.load())!.ovens[2].day;
     Future<Oven> oven(Backend b) async => (await b.load())!.on(day)!;

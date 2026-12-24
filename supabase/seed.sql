@@ -1,4 +1,6 @@
--- The invented bakery. Customers join with "marrow". Whoever opens the app first with "marrow-baker-first" becomes the baker, once.
--- Change both before you use this anywhere public.
-with b as (insert into bakeries (name, code_hash) values ('Marrow Lane', fingerprint('marrow')) returning id)
-insert into baker_links select fingerprint('marrow-baker-first'), id from b;
+-- The invented bakery. The last line shows its two codes, new every time. Keep them: only fingerprints are stored.
+-- Customers join with the first. Whoever opens the app first with the second becomes the baker, once, within a week.
+with c as materialized (select new_code() as customers, new_code() as baker),
+b as (insert into bakeries (name, code_hash) select 'Marrow Lane', fingerprint(c.customers) from c returning id),
+l as (insert into baker_links select fingerprint(c.baker), b.id from b, c)
+select customers as customer_code, baker as baker_code from c;

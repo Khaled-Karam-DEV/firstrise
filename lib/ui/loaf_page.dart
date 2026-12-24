@@ -9,11 +9,10 @@ import 'look.dart';
 
 /// One loaf, large. Yours to cut while the door is open, and to hold up at the counter after.
 class LoafPage extends StatefulWidget {
-  const LoafPage({super.key, required this.store, required this.day, this.loaf, this.now = DateTime.now});
+  const LoafPage({super.key, required this.store, required this.day, this.loaf});
   final Store store;
   final String day;
   final Loaf? loaf;
-  final DateTime Function() now;
   @override
   State<LoafPage> createState() => _LoafPageState();
 }
@@ -59,7 +58,7 @@ class _LoafPageState extends State<LoafPage> {
     body: ListenableBuilder(
       listenable: widget.store,
       builder: (context, _) {
-        final b = widget.store.bakery, o = b?.on(widget.day), now = widget.now(), stage = o?.at(now) ?? Stage.shut, baker = b?.baker ?? false, live = _live;
+        final b = widget.store.bakery, o = b?.on(widget.day), now = widget.store.now(), stage = o?.at(now) ?? Stage.shut, baker = b?.baker ?? false, live = _live;
         final mine = !baker && (widget.loaf == null || widget.loaf!.mine), can = mine && stage == Stage.open, busy = widget.store.busy, cut = anyCut(_mark);
         final word = o == null ? '' : dayWord(o.date, now).toLowerCase(), done = live?.collected ?? false;
         final title = baker ? widget.loaf?.name ?? '' : !mine ? 'Someone’s loaf' : stage == Stage.out ? (done ? 'Enjoy it' : 'It’s baked') : stage == Stage.shut ? 'In the oven' : 'Your loaf';
@@ -88,10 +87,12 @@ class _LoafPageState extends State<LoafPage> {
                   _Kinds(kind: _kind, onKind: (k) => _cut(() => _kind = k)),
                 ] else if (mine && stage != Stage.open)
                   Text(stage == Stage.shut ? 'The door is shut. Nothing changes now.' : done ? 'See you tomorrow.' : 'Show this at the counter, or look for your mark on the shelf.', style: type(19)),
+                if (baker && stage == Stage.open && live != null) Text('If this shouldn’t be here, take it out. ${widget.loaf?.name} can put another in until the door shuts.', style: type(19)),
                 if (_why != null) Padding(padding: const EdgeInsets.only(top: 12), child: Semantics(liveRegion: true, child: Text(said(_why!), style: type(18, weight: 650, color: const Color(0xffffd29a))))),
                 const SizedBox(height: 18),
                 if (can) Big(live == null ? (cut ? 'Put it in the oven' : 'Cut your mark first') : (_changed ? 'Save the change' : 'It’s in the oven'), onTap: busy || !cut || (live != null && !_changed) ? null : () => _do((s) => s.put(widget.day, _id, _kind, [for (final s in _mark) if (s.length > 1) s]))),
                 if (can && live != null) Center(child: Quiet('Take it out', onTap: busy ? null : () => _do((s) => s.takeOut(widget.day, _id)))),
+                if (baker && stage == Stage.open && live != null) Big('Take it out', onTap: busy ? null : () => _do((s) => s.remove(widget.day, _id))),
                 if (baker && stage == Stage.out && !done) Big('Hand it over', color: gold, onTap: busy ? null : () => _do((s) => s.hand(widget.day, _id))),
               ]))),
             ),
